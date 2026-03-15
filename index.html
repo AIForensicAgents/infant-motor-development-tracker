@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scale=no">
+<title>Infant Motor Development Tracker</title>
+<script src="https://unpkg.com/tailwindcss-cdn@3.4.10/tailwindcss.js"></script>
+<script src="https://unpkg.com/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/luxon@3.4.4/build/global/luxon.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+:root {
+--primary: #5B8DEF;
+--primary-dark: #3A6DD6;
+--secondary: #F0A500;
+--success: #34C759;
+--warning: #FF9500;
+--danger: #FF3B30;
+--bg: #F5F7FA;
+--card: #FFFFFF;
+--text: #1A1D26;
+--text-secondary: #6B7280;
+--border: #E5E7EB;
+}
+* { font-family: 'Inter', sans-serif; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg); color: var(--text); margin: 0; padding: 0; min-height: 100vh; padding-bottom: 80px; }
+.tab-active { color: var(--primary) !important; border-color: var(--primary) !important; }
+.screen { display: none; }
+.screen.active { display: block; }
+.btn-primary { background: linear-gradient(135deg, #5B8DEF, #3A6DD6); color: white; border: none; border-radius: 12px; padding: 14px 24px; font-weight: 600; font-size: 16px; cursor: pointer; transition: all 0.2s; width: 100%; }
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(91,141,239,0.4); }
+.btn-primary:active { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.btn-secondary { background: white; color: var(--primary); border: 2px solid var(--primary); border-radius: 12px; padding: 12px 20px; font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.2s; }
+.card { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 2px 12px rgba(0,0,0,0.06); margin-bottom: 16px; }
+.risk-low { background: #E8F8EE; color: #1B7A3D; border-left: 4px solid var(--success); }
+.risk-moderate { background: #FFF3E0; color: #B36B00; border-left: 4px solid var(--warning); }
+.risk-high { background: #FFE8E6; color: #C62828; border-left: 4px solid var(--danger); }
+.progress-ring { transform: rotate(-90deg); }
+.milestone-chip { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 500; margin: 4px; }
+.milestone-met { background: #E8F8EE; color: #1B7A3D; }
+.milestone-emerging { background: #FFF3E0; color: #B36B00; }
+.milestone-not { background: #F3F4F6; color: #6B7280; }
+input, select, textarea { border: 2px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 16px; width: 100%; transition: border-color 0.2s; background: white; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+.modal-content { background: white; border-radius: 20px 20px 0 0; padding: 24px; width: 100%; max-width: 500px; max-height: 85vh; overflow-y: auto; animation: slideUp 0.3s ease; }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.animate-in { animation: fadeIn 0.4s ease forwards; }
+.loading-spinner { border: 3px solid #E5E7EB; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.nav-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0; cursor: pointer; transition: all 0.2s; color: var(--text-secondary); border-top: 3px solid transparent; }
+.nav-item.active { color: var(--primary); border-top-color: var(--primary); }
+.badge { position: absolute; top: -2px; right: -6px; background: var(--danger); color: white; font-size: 10px; font-weight: 700; min-width: 18px; height: 18px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+.assessment-option { border: 2px solid var(--border); border-radius: 12px; padding: 16px; cursor: pointer; transition: all 0.2s; text-align: center; }
+.assessment-option.selected { border-color: var(--primary); background: #EEF3FF; }
+.assessment-option:active { transform: scale(0.98); }
+.toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: #1A1D26; color: white; padding: 12px 24px; border-radius: 12px; font-size: 14px; font-weight: 500; z-index: 200; animation: fadeIn 0.3s ease; }
+.exercise-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; transition: all 0.2s; }
+.exercise-card:active { background: #F9FAFB; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="bg-white shadow-sm sticky top-0 z-50">
+<div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+<div>
+<h1 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+🧒 Motor Tracker
+</h1>
+<p class="text-xs text-gray-500">Infant Motor Development • Evidence-Based</p>
+</div>
+<button onclick="showProfileModal()" class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center">
+<span class="text-lg">👤</span>
+</button>
+</div>
+</header>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<!-- Screens -->
+<main class="max-w-lg mx-auto px-4 pt-4">
+
+<!-- Dashboard Screen -->
+<div id="screen-dashboard" class="screen active">
+<div id="no-infant-state" class="text-center py-12">
+<div class="text-6xl mb-4">👶</div>
+<h2 class="text-xl font-bold mb-2">Welcome to Motor Tracker</h2>
+<p class="text-gray-500 mb-6 px-4">Track your infant's motor development milestones with clinical-grade assessments and personalized therapy plans.</p>
+<button class="btn-primary max-w-xs mx-auto" onclick="showAddInfantModal()">
+➕ Add Your First Infant
+</button>
+</div>
+
+<div id="dashboard-content" class="hidden">
+<!-- Infant selector -->
+<div id="infant-selector" class="mb-4"></div>
+
+<!-- Quick stats -->
+<div id="quick-stats" class="grid grid-cols-3 gap-3 mb-4"></div>
+
+<!-- Risk Score Card -->
+<div id="risk-card" class="card mb-4"></div>
+
+<!-- Recent Assessment -->
+<div id="recent-assessment" class="card mb-4"></div>
+
+<!-- Quick Actions -->
+<div class="grid grid-cols-2 gap-3 mb-4">
+<button class="btn-secondary text-center py-4" onclick="switchScreen('assess')">
+<div class="text-2xl mb-1">📋</div>
+<div class="text-sm">New Assessment</div>
+</button>
+<button class="btn-secondary text-center py-4" onclick="switchScreen('exercises')">
+<div class="text-2xl mb-1">🏋️</div>
+<div class="text-sm">Exercise Plan</div>
+</button>
+</div>
+
+<!-- Progress Chart -->
+<div class="card">
+<h3 class="font-semibold mb-3">📈 Development Progress</h3>
+<canvas id="progressChart" height="200"></canvas>
+</div>
+</div>
+</div>
+
+<!-- Assessment Screen -->
+<div id="screen-assess" class="screen">
+<h2 class="text-xl font-bold mb-2">📋 Motor Assessment</h2>
+<p class="text-sm text-gray-500 mb-4">Rate each motor domain based on your clinical observation or daily interaction.</p>
+
+<div id="assessment-form">
+<!-- Infant age display -->
+<div id="assess-infant-info" class="card flex items-center gap-3 mb-4"></div>
+
+<!-- Assessment categories -->
+<div id="assessment-categories"></div>
+
+<!-- Notes -->
+<div class="card">
+<label class="font-medium text-sm block mb-2">📝 Clinical Notes (optional)</label>
+<textarea id="assess-notes" rows="3" placeholder="Observations, context, environmental factors..."></textarea>
+</div>
+
+<div class="mt-4 mb-4">
+<button id="submit-assessment-btn" class="btn-primary" onclick="submitAssessment()">
+✅ Submit Assessment & Get Analysis
+</button>
+</div>
+</div>
+
+<!-- Assessment result -->
+<div id="assessment-result" class="hidden"></div>
+</div>
+
+<!-- History Screen -->
+<div id="screen-history" class="screen">
+<h2 class="text-xl font-bold mb-2">📊 Assessment History</h2>
+<p class="text-sm text-gray-500 mb-4">All recorded assessments and progress over time.</p>
+<div id="history-list"></div>
+<div id="history-empty" class="text-center py-12 hidden">
+<div class="text-4xl mb-3">📭</div>
+<p class="text-gray-500">No assessments yet. Start your first one!</p>
+<button class="btn-primary max-w-xs mx-auto mt-4" onclick="switchScreen('assess')">Start Assessment</button>
+</div>
+</div>
+
+<!-- Exercises Screen -->
+<div id="screen-exercises" class="screen">
+<h2 class="text-xl font-bold mb-2">🏋️ Therapy Exercise Plan</h2>
+<p class="text-sm text-gray-500 mb-4">Personalized exercises based on your infant's latest assessment.</p>
+<div id="exercises-content">
+<div id="exercises-loading" class="text-center py-8 hidden">
+<div class="loading-spinner mx-auto mb-3"></div>
+<p class="text-gray-500">Generating personalized exercise plan...</p>
+</div>
+<div id="exercises-list"></div>
+<div id="exercises-empty" class="text-center py-12">
+<div class="text-4xl mb-3">🎯</div>
+<p class="text-gray-500 mb-2">Complete an assessment first to get personalized exercises.</p>
+<button class="btn-primary max-w-xs mx-auto mt-4" onclick="switchScreen('assess')">Start Assessment</button>
+</div>
+</div>
+</div>
+
+<!-- Report Screen -->
+<div id="screen-report" class="screen">
+<h2 class="text-xl font-bold mb-2">📄 Progress Report</h2>
+<p class="text-sm text-gray-500 mb-4">Clinician-ready summary for charting and teletherapy.</p>
+<div id="report-content"></div>
+<div id="report-empty" class="text-center py-12">
+<div class="text-4xl mb-3">📋</div>
+<p class="text-gray-500">Complete assessments to generate reports.</p>
+</div>
+<button id="generate-report-btn" class="btn-primary mt-4 hidden" onclick="generateReport()">
+📄 Generate Full Report
+</button>
+<div id="report-result" class="hidden mt-4"></div>
+</div>
+
+</main>
+
+<!-- Bottom Navigation -->
+<nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50">
+<div class="max-w-lg mx-auto grid grid-cols-5 gap-0">
+<div class="nav-item active" onclick="switchScreen('dashboard')" data-screen="dashboard">
+<span class="text-xl">🏠</span>
+<span class="text-xs">Home</span>
+</div>
+<div class="nav-item" onclick="switchScreen('assess')" data-screen="assess">
+<span class="text-xl">📋</span>
+<span class="text-xs">Assess</span>
+</div>
+<div class="nav-item" onclick="switchScreen('history')" data-screen="history">
+<span class="text-xl relative">📊</span>
+<span class="text-xs">History</span>
+</div>
+<div class="nav-item" onclick="switchScreen('exercises')" data-screen="exercises">
+<span class="text-xl">🏋️</span>
+<span class="text-xs">Exercises</span>
+</div>
+<div class="nav-item" onclick="switchScreen('report')" data-screen="report">
+<span class="text-xl">📄</span>
+<span class="text-xs">Report</span>
+</div>
+</div>
+</nav>
+
+<!-- Footer (above nav) -->
+<div class="text-center py-4 text-xs text-gray-400 mb-16">
+Built with AI by Papersaurus
+</div>
+
+<!-- Add Infant Modal -->
+<div id="add-infant-modal" class="modal-overlay hidden">
+<div class="modal-content">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">👶 Add Infant Profile</h3>
+<button onclick="closeModal('add-infant-modal')" class="text-2xl text-gray-400">&times;</button>
+</div>
+<div class="space-y-4">
+<div>
+<label class="text-sm font-medium block mb-1">Infant Name</label>
+<input type="text" id="infant-name" placeholder="e.g., Baby Emma">
+</div>
+<div>
+<label class="text-sm font-medium block mb-1">Date of Birth</label>
+<input type="date" id="infant-dob">
+</div>
+<div>
+<label class="text-sm font-medium block mb-1">Gestational Age at Birth (weeks)</label>
+<input type="number" id="infant-gestational" placeholder="e.g., 38" min="22" max="42" value="40">
+</div>
+<div>
+<label class="text-sm font-medium block mb-1">Known Risk Factors (optional)</label>
+<textarea id="infant-risks" rows="2" placeholder="e.g., premature, low birth weight, NICU stay..."></textarea>
+</div>
+<div>
+<label class="text-sm font-medium block mb-1">Your Role</label>
+<select id="infant-role">
+<option value="parent">Parent / Caregiver</option>
+<option value="pt">Physical Therapist</option>
+<option value="ot">Occupational Therapist</option>
+<option value="pediatrician">Pediatrician</option>
+</select>
+</div>
+<button class="btn-primary" onclick="addInfant()">✅ Save Infant Profile</button>
+</div>
+</div>
+</div>
+
+<!-- Profile Modal -->
+<div id="profile-modal" class="modal-overlay hidden">
+<div class="modal-content">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">👤 Settings</h3>
+<button onclick="closeModal('profile-modal')" class="text-2xl text-gray-400">&times;</button>
+</div>
+<div class="space-y-3">
+<div id="infants-list-settings"></div>
+<button class="btn-secondary w-full" onclick="closeModal('profile-modal');showAddInfantModal()">➕ Add Another Infant</button>
+<hr>
+<button class="w-full text-left p-3 rounded-lg hover:bg-gray-50 text-sm text-red-500 font-medium" onclick="clearAllData()">🗑️ Clear All Data</button>
+</div>
+</div>
+</div>
+
+<!-- Assessment Detail Modal -->
+<div id="detail-modal" class="modal-overlay hidden">
+<div class="modal-content">
+<div class="flex items-center justify-between mb-4">
+<h3 class="text-lg font-bold">Assessment Details</h3>
+<button onclick="closeModal('detail-modal')" class="text-2xl text-gray-400">&times;</button>
+</div>
+<div id="detail-content"></div>
+</div>
+</div>
+
+<script>
+// Global AI tracking
+let totalAIInputTokens = 0;
+let totalAIOutputTokens = 0;
+let totalAITime = 0;
+let aiTimeByAlias = {};
+
+// State
+let state = {
+infants: [],
+currentInfantId: null,
+assessments: [],
+exercisePlans: [],
+};
+
+let progressChart = null;
+
+// Motor domains with age norms
+const MOTOR_DOMAINS = [
+{
+id: 'head_control',
+name: 'Head Control',
+emoji: '🔄',
+description: 'Ability to hold and turn head while prone and supported sitting',
+levels: ['No control', 'Brief lift', 'Sustained lift', 'Steady control', 'Full control']
+},
+{
+id: 'reaching',
+name: 'Reaching & Grasping',
+emoji: '✋',
+description: 'Intentional reach and ability to grasp objects',
+levels: ['No reach', 'Swiping', 'Directed reach', 'Grasp & hold', 'Transfer objects']
+},
+{
+id: 'rolling',
+name: 'Rolling',
+emoji: '🔁',
+description: 'Ability to roll from back to side, tummy, and vice versa',
+levels: ['No rolling', 'Partial roll', 'Back to side', 'Back to tummy', 'Both directions']
+},
+{
+id: 'leg_kicking',
+name: 'Leg Kicking & Movement',
+emoji: '🦵',
+description: 'Symmetry, strength, and variety of leg movements',
+levels: ['Minimal', 'Asymmetric kicks', 'Symmetric kicks', 'Varied patterns', 'Weight bearing']
+},
+{
+id: 'sitting',
+name: 'Sitting',
+emoji: '🪑',
+description: 'Ability to maintain seated position with or without support',
+levels: ['No sitting', 'Head up when held', 'Propped sitting', 'Brief independent', 'Stable sitting']
+},
+{
+id: 'tummy_time',
+name: 'Tummy Time Tolerance',
+emoji: '😊',
+description: 'Duration and quality of prone position tolerance',
+levels: ['Intolerant', '<1 minute', '1-3 minutes', '3-5 minutes', '5+ minutes']
+}
+];
+
+// Load state
+function loadState() {
+try {
+const saved = localStorage.getItem('motor_tracker_state');
+if (saved) {
+state = JSON.parse(saved);
+}
+} catch(e) { console.error(e); }
+}
+
+function saveState() {
+localStorage.setItem('motor_tracker_state', JSON.stringify(state));
+}
+
+function getInfantAge(infant) {
+const dob = luxon.DateTime.fromISO(infant.dob);
+const now = luxon.DateTime.now();
+const diff = now.diff(dob, ['months', 'weeks', 'days']);
+const correctedWeeks = infant.gestationalAge < 37 ? (40 - infant.gestationalAge) : 0;
+
+let months = Math.floor(diff.months);
+let weeks = Math.floor(diff.weeks);
+
+return {
+months,
+weeks: weeks % 4,
+totalWeeks: Math.floor(now.diff(dob, 'weeks').weeks),
+correctedMonths: Math.max(0, months - Math.floor(correctedWeeks / 4.33)),
+isPremature: infant.gestationalAge < 37
+};
+}
+
+function getAgeLabel(infant) {
+const age = getInfantAge(infant);
+let label = `${age.months}m ${age.weeks}w`;
+if (age.isPremature) label += ` (corrected: ${age.correctedMonths}m)`;
+return label;
+}
+
+// Screen navigation
+function switchScreen(screenId) {
+document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+document.getElementById('screen-' + screenId).classList.add('active');
+document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+document.querySelector(`.nav-item[data-screen="${screenId}"]`)?.classList.add('active');
+
+if (screenId === 'dashboard') renderDashboard();
+if (screenId === 'assess') renderAssessment();
+if (screenId === 'history') renderHistory();
+if (screenId === 'exercises') renderExercises();
+if (screenId === 'report') renderReport();
+}
+
+// Toast
+function showToast(msg, duration = 3000) {
+const el = document.createElement('div');
+el.className = 'toast';
+el.textContent = msg;
+document.body.appendChild(el);
+setTimeout(() => el.remove(), duration);
+}
+
+// Modal
+function showAddInfantModal() {
+document.getElementById('add-infant-modal').classList.remove('hidden');
+}
+
+function showProfileModal() {
+renderProfileSettings();
+document.getElementById('profile-modal').classList.remove('hidden');
+}
+
+function closeModal(id) {
+document.getElementById(id).classList.add('hidden');
+}
+
+// AI call helper
+async function callAI(alias, params, retries = 3) {
+const start = Date.now();
+for (let i = 0; i < retries; i++) {
+try {
+const resp = await fetch('https://16504442930.work/run_prompt', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({ alias, params })
+});
+const data = await resp.json();
+const elapsed = Date.now() - start;
+totalAITime += elapsed;
+aiTimeByAlias[alias] = (aiTimeByAlias[alias] || 0) + elapsed;
+if (data.input_tokens) totalAIInputTokens += data.input_tokens;
+if (data.output_tokens) totalAIOutputTokens += data.output_tokens;
+if (data.error) {
+if (i === retries - 1) {
+const errMsg = await formatErrorMessage(data);
+throw new Error(errMsg);
+}
+continue;
+}
+return data;
+} catch(e) {
+if (i === retries - 1) throw e;
+await new Promise(r => setTimeout(r, 1000 * (i + 1)));
+}
+}
+}
+
+async function formatErrorMessage(apiResponse) {
+try {
+const resp = await callAI('genericAI', {
+prompt: `Reformat this API error into a user-friendly message that empowers the user to fix it. Include the full original response. API response: ${JSON.stringify(apiResponse)}. Return JSON with key "message" as a string.`
+}, 1);
+return resp.message || 'An unexpected error occurred. Please try again.';
+} catch {
+return `Something went wrong. Please try again. Details: ${JSON.stringify(apiResponse)}`;
+}
+}
+
+// Add Infant
+function addInfant() {
+const name = document.getElementById('infant-name').value.trim();
+const dob = document.getElementById('infant-dob').value;
+const gestational = parseInt(document.getElementById('infant-gestational').value) || 40;
+const risks = document.getElementById('infant-risks').value.trim();
+const role = document.getElementById('infant-role').value;
+
+if (!name || !dob) {
+showToast('⚠️ Please fill in name and date of birth');
+return;
+}
+
+const infant = {
+id: Date.now().toString(),
+name,
+dob,
+gestationalAge: gestational,
+riskFactors: risks,
+role,
+createdAt: new Date().toISOString()
+};
+
+state.infants.push(infant);
+state.currentInfantId = infant.id;
+saveState();
+closeModal('add-infant-modal');
+showToast('✅ ' + name + ' added successfully!');
+renderDashboard();
+switchScreen('dashboard');
+}
+
+function getCurrentInfant() {
+return state.infants.find(i => i.id === state.currentInfantId);
+}
+
+function getInfantAssessments(infantId) {
+return state.assessments.filter(a => a.infantId === (infantId || state.currentInfantId)).sort((a, b) => new Date(b.date) - new Date(a.date));
+}
+
+// Dashboard
+function renderDashboard() {
+const hasInfants = state.infants.length > 0;
+document.getElementById('no-infant-state').classList.toggle('hidden', hasInfants);
+document.getElementById('dashboard-content').classList.toggle('hidden', !hasInfants);
+
+if (!hasInfants) return;
+if (!state.currentInfantId) state.currentInfantId = state.infants[0].id;
+
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const age = getInfantAge(infant);
+const assessments = getInfantAssessments();
+
+// Infant selector
+const selector = document.getElementById('infant-selector');
+if (state.infants.length > 1) {
+selector.innerHTML = `
+<select class="w-full text-sm" onchange="state.currentInfantId=this.value;saveState();renderDashboard();">
+${state.infants.map(i => `<option value="${i.id}" ${i.id === state.currentInfantId ? 'selected' : ''}>${i.name}</option>`).join('')}
+</select>`;
+} else {
+selector.innerHTML = '';
+}
+
+// Quick stats
+document.getElementById('quick-stats').innerHTML = `
+<div class="card text-center p-3">
+<div class="text-2xl">👶</div>
+<div class="text-lg font-bold">${age.months}m</div>
+<div class="text-xs text-gray-500">${infant.name}</div>
+</div>
+<div class="card text-center p-3">
+<div class="text-2xl">📋</div>
+<div class="text-lg font-bold">${assessments.length}</div>
+<div class="text-xs text-gray-500">Assessments</div>
+</div>
+<div class="card text-center p-3">
+<div class="text-2xl">${assessments.length > 1 ? '📈' : '🎯'}</div>
+<div class="text-lg font-bold">${assessments.length > 0 ? getOverallScore(assessments[0]) + '%' : '—'}</div>
+<div class="text-xs text-gray-500">Latest Score</div>
+</div>
+`;
+
+// Risk card
+const riskCard = document.getElementById('risk-card');
+if (assessments.length > 0) {
+const latest = assessments[0];
+const risk = latest.riskLevel || 'low';
+const riskClass = risk === 'high' ? 'risk-high' : risk === 'moderate' ? 'risk-moderate' : 'risk-low';
+const riskEmoji = risk === 'high' ? '🔴' : risk === 'moderate' ? '🟡' : '🟢';
+riskCard.innerHTML = `
+<div class="${riskClass} rounded-lg p-4">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-bold text-sm">${riskEmoji} Risk Level: ${risk.charAt(0).toUpperCase() + risk.slice(1)}</div>
+<div class="text-xs mt-1 opacity-80">${latest.riskSummary || 'Based on latest assessment'}</div>
+</div>
+<div class="text-3xl font-bold">${getOverallScore(latest)}%</div>
+</div>
+</div>`;
+riskCard.classList.remove('hidden');
+} else {
+riskCard.innerHTML = `
+<div class="text-center py-4">
+<div class="text-3xl mb-2">🎯</div>
+<p class="text-sm text-gray-500">Complete your first assessment to see risk analysis</p>
+</div>`;
+}
+
+// Recent assessment milestones
+const recentCard = document.getElementById('recent-assessment');
+if (assessments.length > 0) {
+const latest = assessments[0];
+const dateStr = luxon.DateTime.fromISO(latest.date).toRelative();
+let chips = '';
+MOTOR_DOMAINS.forEach(d => {
+const score = latest.scores[d.id] || 0;
+const cls = score >= 3 ? 'milestone-met' : score >= 2 ? 'milestone-emerging' : 'milestone-not';
+const icon = score >= 3 ? '✅' : score >= 2 ? '🔄' : '⬜';
+chips += `<span class="milestone-chip ${cls}">${icon} ${d.name}</span>`;
+});
+recentCard.innerHTML = `
+<h3 class="font-semibold mb-2">🕐 Latest Assessment <span class="text-xs text-gray-400 font-normal">${dateStr}</span></h3>
+<div class="flex flex-wrap">${chips}</div>
+`;
+recentCard.classList.remove('hidden');
+} else {
+recentCard.classList.add('hidden');
+}
+
+// Progress chart
+renderProgressChart(assessments);
+}
+
+function getOverallScore(assessment) {
+const scores = Object.values(assessment.scores);
+if (scores.length === 0) return 0;
+const max = scores.length * 4;
+const sum = scores.reduce((a, b) => a + b, 0);
+return Math.round((sum / max) * 100);
+}
+
+function renderProgressChart(assessments) {
+const canvas = document.getElementById('progressChart');
+if (!canvas) return;
+
+if (progressChart) progressChart.destroy();
+
+if (assessments.length === 0) {
+canvas.parentElement.classList.add('hidden');
+return;
+}
+canvas.parentElement.classList.remove('hidden');
+
+const sorted = [...assessments].reverse();
+const labels = sorted.map(a => luxon.DateTime.fromISO(a.date).toFormat('MM/dd'));
+const datasets = MOTOR_DOMAINS.map((d, i) => ({
+label: d.name,
+data: sorted.map(a => ((a.scores[d.id] || 0) / 4) * 100),
+borderColor: ['#5B8DEF', '#34C759', '#FF9500', '#FF3B30', '#AF52DE', '#00C7BE'][i],
+backgroundColor: 'transparent',
+borderWidth: 2,
+pointRadius: 3,
+tension: 0.3
+}));
+
+progressChart = new Chart(canvas, {
+type: 'line',
+data: { labels, datasets },
+options: {
+responsive: true,
+plugins: {
+legend: { position: 'bottom', labels: { font: { size: 10 }, boxWidth: 12 } }
+},
+scales: {
+y: { min: 0, max: 100, ticks: { callback: v => v + '%' } }
+}
+}
+});
+}
+
+// Assessment
+function renderAssessment() {
+const infant = getCurrentInfant();
+if (!infant) {
+document.getElementById('assessment-form').innerHTML = '<p class="text-center text-gray-500 py-8">Please add an infant first.</p>';
+return;
+}
+
+const age = getInfantAge(infant);
+document.getElementById('assess-infant-info').innerHTML = `
+<div class="text-3xl">👶</div>
+<div>
+<div class="font-bold">${infant.name}</div>
+<div class="text-sm text-gray-500">${getAgeLabel(infant)} • ${infant.role === 'parent' ? 'Parent' : 'Clinician'} view</div>
+</div>
+`;
+
+document.getElementById('assessment-result').classList.add('hidden');
+document.getElementById('assessment-form').classList.remove('hidden');
+
+const container = document.getElementById('assessment-categories');
+container.innerHTML = MOTOR_DOMAINS.map(domain => `
+<div class="card animate-in" style="animation-delay: ${MOTOR_DOMAINS.indexOf(domain) * 0.05}s">
+<div class="flex items-center gap-2 mb-2">
+<span class="text-xl">${domain.emoji}</span>
+<div>
+<div class="font-semibold text-sm">${domain.name}</div>
+<div class="text-xs text-gray-500">${domain.description}</div>
+</div>
+</div>
+<div class="grid grid-cols-5 gap-2 mt-3" id="domain-${domain.id}">
+${domain.levels.map((level, idx) => `
+<div class="assessment-option" data-domain="${domain.id}" data-value="${idx}" onclick="selectLevel(this, '${domain.id}', ${idx})">
+<div class="text-lg font-bold ${idx >= 3 ? 'text-green-500' : idx >= 2 ? 'text-yellow-500' : 'text-gray-400'}">${idx}</div>
+<div class="text-xs mt-1 leading-tight">${level}</div>
+</div>
+`).join('')}
+</div>
+</div>
+`).join('');
+}
+
+let assessmentScores = {};
+
+function selectLevel(el, domainId, value) {
+document.querySelectorAll(`[data-domain="${domainId}"]`).forEach(o => o.classList.remove('selected'));
+el.classList.add('selected');
+assessmentScores[domainId] = value;
+}
+
+async function submitAssessment() {
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const completeDomains = Object.keys(assessmentScores).length;
+if (completeDomains < MOTOR_DOMAINS.length) {
+showToast(`⚠️ Please rate all ${MOTOR_DOMAINS.length} domains (${completeDomains}/${MOTOR_DOMAINS.length} done)`);
+return;
+}
+
+const btn = document.getElementById('submit-assessment-btn');
+btn.disabled = true;
+btn.innerHTML = '<span class="loading-spinner"></span> Analyzing with AI...';
+
+const age = getInfantAge(infant);
+const notes = document.getElementById('assess-notes').value.trim();
+
+const scoreDetails = MOTOR_DOMAINS.map(d => `${d.name}: ${assessmentScores[d.id]}/4 (${d.levels[assessmentScores[d.id]]})`).join('; ');
+
+try {
+const prompt = `You are a pediatric motor development specialist AI. Analyze these infant motor assessment scores and provide clinical insights.
+
+Infant: ${infant.name}, Age: ${age.months} months ${age.weeks} weeks (corrected age: ${age.correctedMonths} months, gestational age at birth: ${infant.gestationalAge} weeks)
+Risk factors: ${infant.riskFactors || 'None reported'}
+Assessment scores (0-4 scale): ${scoreDetails}
+Clinical notes: ${notes || 'None'}
+
+Return a JSON object with these exact keys and types:
+- "riskLevel": string, one of "low", "moderate", or "high"
+- "riskScore": number between 0 and 100 representing overall risk of motor delay (higher = more risk)
+- "overallDevelopment": string, one of "on_track", "emerging_concern", "significant_delay"
+- "riskSummary": string, a 1-2 sentence summary of the risk assessment
+- "domainAnalysis": array of objects each with keys "domain" (string, the domain id), "status" (string: "age_appropriate", "emerging", "delayed"), "note" (string, brief clinical note for this domain)
+- "strengths": array of strings listing observed strengths
+- "concerns": array of strings listing areas of concern
+- "recommendations": array of strings with 3-5 specific clinical recommendations
+- "nextAssessmentDays": number, recommended days until next assessment`;
+
+const result = await callAI('genericAI', { prompt });
+
+const assessment = {
+id: Date.now().toString(),
+infantId: infant.id,
+date: new Date().toISOString(),
+scores: { ...assessmentScores },
+notes,
+riskLevel: result.riskLevel || 'low',
+riskScore: result.riskScore || 0,
+overallDevelopment: result.overallDevelopment || 'on_track',
+riskSummary: result.riskSummary || '',
+domainAnalysis: result.domainAnalysis || [],
+strengths: result.strengths || [],
+concerns: result.concerns || [],
+recommendations: result.recommendations || [],
+nextAssessmentDays: result.nextAssessmentDays || 14,
+ageAtAssessment: `${age.months}m ${age.weeks}w`
+};
+
+state.assessments.push(assessment);
+saveState();
+
+showAssessmentResult(assessment);
+assessmentScores = {};
+showToast('✅ Assessment saved successfully!');
+
+} catch(e) {
+showToast('❌ ' + e.message);
+} finally {
+btn.disabled = false;
+btn.innerHTML = '✅ Submit Assessment & Get Analysis';
+}
+}
+
+function showAssessmentResult(assessment) {
+document.getElementById('assessment-form').classList.add('hidden');
+const container = document.getElementById('assessment-result');
+container.classList.remove('hidden');
+
+const riskClass = assessment.riskLevel === 'high' ? 'risk-high' : assessment.riskLevel === 'moderate' ? 'risk-moderate' : 'risk-low';
+const riskEmoji = assessment.riskLevel === 'high' ? '🔴' : assessment.riskLevel === 'moderate' ? '🟡' : '🟢';
+const devEmoji = assessment.overallDevelopment === 'on_track' ? '✅' : assessment.overallDevelopment === 'emerging_concern' ? '⚠️' : '🚨';
+
+container.innerHTML = `
+<div class="card ${riskClass} animate-in">
+<div class="text-center mb-3">
+<div class="text-4xl mb-2">${riskEmoji}</div>
+<div class="text-xl font-bold">${assessment.riskLevel.charAt(0).toUpperCase() + assessment.riskLevel.slice(1)} Risk</div>
+<div class="text-sm opacity-80">${assessment.riskSummary}</div>
+</div>
+<div class="flex justify-center gap-6 text-center">
+<div>
+<div class="text-2xl font-bold">${getOverallScore(assessment)}%</div>
+<div class="text-xs">Overall Score</div>
+</div>
+<div>
+<div class="text-2xl font-bold">${devEmoji}</div>
+<div class="text-xs">${assessment.overallDevelopment.replace(/_/g, ' ')}</div>
+</div>
+</div>
+</div>
+
+<div class="card animate-in" style="animation-delay: 0.1s">
+<h3 class="font-semibold mb-3">📊 Domain Analysis</h3>
+${(assessment.domainAnalysis || []).map(da => {
+const domain = MOTOR_DOMAINS.find(d => d.id === da.domain);
+const statusIcon = da.status === 'age_appropriate' ? '✅' : da.status === 'emerging' ? '🔄' : '⚠️';
+return `<div class="flex items-start gap-2 mb-3 pb-3 border-b border-gray-100 last:border-0">
+<span>${statusIcon}</span>
+<div>
+<div class="font-medium text-sm">${domain ? domain.name : da.domain}</div>
+<div class="text-xs text-gray-500">${da.note}</div>
+</div>
+</div>`;
+}).join('')}
+</div>
+
+${assessment.strengths.length > 0 ? `
+<div class="card animate-in" style="animation-delay: 0.2s">
+<h3 class="font-semibold mb-2">💪 Strengths</h3>
+${assessment.strengths.map(s => `<div class="text-sm mb-1 text-green-700">✅ ${s}</div>`).join('')}
+</div>` : ''}
+
+${assessment.concerns.length > 0 ? `
+<div class="card animate-in" style="animation-delay: 0.3s">
+<h3 class="font-semibold mb-2">⚠️ Areas of Concern</h3>
+${assessment.concerns.map(c => `<div class="text-sm mb-1 text-amber-700">• ${c}</div>`).join('')}
+</div>` : ''}
+
+<div class="card animate-in" style="animation-delay: 0.4s">
+<h3 class="font-semibold mb-2">💡 Recommendations</h3>
+${(assessment.recommendations || []).map((r, i) => `<div class="text-sm mb-2"><span class="font-bold text-blue-600">${i + 1}.</span> ${r}</div>`).join('')}
+</div>
+
+<div class="flex gap-3 mt-4 mb-4">
+<button class="btn-primary flex-1" onclick="switchScreen('exercises');generateExercisePlan()">🏋️ Get Exercise Plan</button>
+<button class="btn-secondary flex-1" onclick="switchScreen('dashboard')">🏠 Dashboard</button>
+</div>
+`;
+}
+
+// History
+function renderHistory() {
+const assessments = getInfantAssessments();
+const list = document.getElementById('history-list');
+const empty = document.getElementById('history-empty');
+
+if (assessments.length === 0) {
+list.innerHTML = '';
+empty.classList.remove('hidden');
+return;
+}
+empty.classList.add('hidden');
+
+list.innerHTML = assessments.map((a, idx) => {
+const date = luxon.DateTime.fromISO(a.date).toFormat('MMM dd, yyyy h:mm a');
+const riskEmoji = a.riskLevel === 'high' ? '🔴' : a.riskLevel === 'moderate' ? '🟡' : '🟢';
+const score = getOverallScore(a);
+return `
+<div class="card animate-in cursor-pointer" style="animation-delay: ${idx * 0.05}s" onclick="showAssessmentDetail('${a.id}')">
+<div class="flex items-center justify-between">
+<div>
+<div class="font-semibold text-sm">${date}</div>
+<div class="text-xs text-gray-500">${a.ageAtAssessment || ''} • ${riskEmoji} ${a.riskLevel}</div>
+</div>
+<div class="text-right">
+<div class="text-2xl font-bold text-blue-600">${score}%</div>
+<div class="text-xs text-gray-400">Overall</div>
+</div>
+</div>
+<div class="flex flex-wrap mt-2">
+${MOTOR_DOMAINS.map(d => {
+const s = a.scores[d.id] || 0;
+const cls = s >= 3 ? 'milestone-met' : s >= 2 ? 'milestone-emerging' : 'milestone-not';
+return `<span class="milestone-chip ${cls} text-xs">${d.emoji} ${s}/4</span>`;
+}).join('')}
+</div>
+</div>`;
+}).join('');
+}
+
+function showAssessmentDetail(assessmentId) {
+const a = state.assessments.find(x => x.id === assessmentId);
+if (!a) return;
+
+const content = document.getElementById('detail-content');
+const date = luxon.DateTime.fromISO(a.date).toFormat('MMMM dd, yyyy h:mm a');
+const riskEmoji = a.riskLevel === 'high' ? '🔴' : a.riskLevel === 'moderate' ? '🟡' : '🟢';
+
+content.innerHTML = `
+<div class="text-sm text-gray-500 mb-3">${date} • ${a.ageAtAssessment || ''}</div>
+<div class="flex items-center gap-2 mb-4">
+<span class="text-2xl">${riskEmoji}</span>
+<span class="font-bold text-lg">${getOverallScore(a)}% Overall</span>
+<span class="text-sm text-gray-500">• ${a.riskLevel} risk</span>
+</div>
+<p class="text-sm text-gray-600 mb-4">${a.riskSummary || ''}</p>
+
+<h4 class="font-semibold mb-2">Scores</h4>
+${MOTOR_DOMAINS.map(d => {
+const s = a.scores[d.id] || 0;
+const pct = (s / 4) * 100;
+return `
+<div class="mb-3">
+<div class="flex justify-between text-sm mb-1">
+<span>${d.emoji} ${d.name}</span>
+<span class="font-medium">${s}/4 - ${d.levels[s]}</span>
+</div>
+<div class="w-full bg-gray-200 rounded-full h-2">
+<div class="rounded-full h-2 transition-all" style="width: ${pct}%; background: ${pct >= 75 ? '#34C759' : pct >= 50 ? '#FF9500' : '#FF3B30'}"></div>
+</div>
+</div>`;
+}).join('')}
+
+${a.notes ? `<div class="mt-4 p-3 bg-gray-50 rounded-lg text-sm"><strong>Notes:</strong> ${a.notes}</div>` : ''}
+
+${(a.recommendations || []).length > 0 ? `
+<h4 class="font-semibold mt-4 mb-2">Recommendations</h4>
+${a.recommendations.map(r => `<div class="text-sm mb-1">• ${r}</div>`).join('')}` : ''}
+
+<button class="btn-secondary w-full mt-4 text-red-500 border-red-300" onclick="deleteAssessment('${a.id}')">🗑️ Delete Assessment</button>
+`;
+
+document.getElementById('detail-modal').classList.remove('hidden');
+}
+
+function deleteAssessment(id) {
+if (!confirm('Delete this assessment?')) return;
+state.assessments = state.assessments.filter(a => a.id !== id);
+saveState();
+closeModal('detail-modal');
+renderHistory();
+showToast('Assessment deleted');
+}
+
+// Exercises
+async function renderExercises() {
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const assessments = getInfantAssessments();
+const plans = state.exercisePlans.filter(p => p.infantId === state.currentInfantId);
+
+if (plans.length > 0) {
+showExercisePlan(plans[plans.length - 1]);
+document.getElementById('exercises-empty').classList.add('hidden');
+} else if (assessments.length > 0) {
+document.getElementById('exercises-empty').innerHTML = `
+<div class="text-4xl mb-3">🎯</div>
+<p class="text-gray-500 mb-2">Ready to generate a personalized exercise plan!</p>
+<button class="btn-primary max-w-xs mx-auto mt-4" onclick="generateExercisePlan()">🏋️ Generate Exercise Plan</button>
+`;
+}
+}
+
+async function generateExercisePlan() {
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const assessments = getInfantAssessments();
+if (assessments.length === 0) {
+showToast('⚠️ Complete an assessment first');
+return;
+}
+
+const latest = assessments[0];
+const age = getInfantAge(infant);
+
+document.getElementById('exercises-empty').classList.add('hidden');
+document.getElementById('exercises-loading').classList.remove('hidden');
+document.getElementById('exercises-list').innerHTML = '';
+
+const scoreDetails = MOTOR_DOMAINS.map(d => `${d.name}: ${latest.scores[d.id]}/4 (${d.levels[latest.scores[d.id]]})`).join('; ');
+
+try {
+const prompt = `You are an expert pediatric physical therapist. Create a personalized home therapy exercise plan for an infant.
+
+Infant: ${infant.name}, Age: ${age.months} months ${age.weeks} weeks (corrected: ${age.correctedMonths} months)
+Gestational age at birth: ${infant.gestationalAge} weeks
+Risk factors: ${infant.riskFactors || 'None'}
+Latest assessment scores (0-4): ${scoreDetails}
+Risk level: ${latest.riskLevel}
+Concerns: ${(latest.concerns || []).join(', ') || 'None noted'}
+
+Create 6-8 specific, age-appropriate exercises targeting the weakest domains while reinforcing strengths. Each exercise should be safe for parents to do at home.
+
+Return JSON with exact keys and types:
+- "planTitle": string, a friendly title for this plan
+- "planSummary": string, 2-3 sentences explaining the focus areas
+- "weeklyGoal": string, the main goal for this week
+- "exercises": array of objects, each with:
+  - "name": string, exercise name
+  - "emoji": string, a single relevant emoji
+  - "domain": string, which motor domain this targets (use domain id: head_control, reaching, rolling, leg_kicking, sitting, tummy_time)
+  - "duration": string, e.g., "2-3 minutes"
+  - "frequency": string, e.g., "3x daily"
+  - "instructions": string, step-by-step instructions in 2-4 sentences
+  - "tips": string, safety tips and parent guidance
+  - "difficulty": string, one of "easy", "moderate", "challenging"
+- "safetyNotes": array of strings, 2-3 important safety reminders
+- "progressIndicators": array of strings, signs of improvement to watch for`;
+
+const result = await callAI('genericAI', { prompt });
+
+const plan = {
+id: Date.now().toString(),
+infantId: infant.id,
+date: new Date().toISOString(),
+...result
+};
+
+state.exercisePlans.push(plan);
+saveState();
+showExercisePlan(plan);
+
+} catch(e) {
+showToast('❌ ' + e.message);
+document.getElementById('exercises-empty').classList.remove('hidden');
+} finally {
+document.getElementById('exercises-loading').classList.add('hidden');
+}
+}
+
+function showExercisePlan(plan) {
+const container = document.getElementById('exercises-list');
+document.getElementById('exercises-empty').classList.add('hidden');
+
+const adherence = JSON.parse(localStorage.getItem('exercise_adherence_' + plan.id) || '{}');
+
+container.innerHTML = `
+<div class="card animate-in">
+<h3 class="font-bold text-lg">${plan.planTitle || 'Your Exercise Plan'}</h3>
+<p class="text-sm text-gray-500 mt-1">${plan.planSummary || ''}</p>
+<div class="mt-3 p-3 bg-blue-50 rounded-lg">
+<div class="text-sm font-medium text-blue-800">🎯 Weekly Goal: ${plan.weeklyGoal || 'Practice daily'}</div>
+</div>
+</div>
+
+${(plan.exercises || []).map((ex, i) => {
+const done = adherence[i] === true;
+const diffColor = ex.difficulty === 'easy' ? 'bg-green-100 text-green-700' : ex.difficulty === 'moderate' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700';
+return `
+<div class="exercise-card animate-in ${done ? 'bg-green-50 border-green-200' : ''}" style="animation-delay: ${i * 0.05}s">
+<div class="flex items-start justify-between">
+<div class="flex items-start gap-3 flex-1">
+<div class="text-2xl">${ex.emoji || '🎯'}</div>
+<div class="flex-1">
+<div class="font-semibold text-sm">${ex.name}</div>
+<div class="flex gap-2 mt-1 flex-wrap">
+<span class="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full">${ex.duration}</span>
+<span class="text-xs px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full">${ex.frequency}</span>
+<span class="text-xs px-2 py-0.5 ${diffColor} rounded-full">${ex.difficulty}</span>
+</div>
+<p class="text-sm text-gray-600 mt-2">${ex.instructions}</p>
+<p class="text-xs text-gray-400 mt-1 italic">💡 ${ex.tips}</p>
+</div>
+</div>
+<button onclick="toggleExerciseDone('${plan.id}', ${i}, this)" class="ml-2 w-8 h-8 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${done ? 'bg-green-500 border-green-500 text-white' : 'border-gray-300'}">
+${done ? '✓' : ''}
+</button>
+</div>
+</div>`;
+}).join('')}
+
+${(plan.safetyNotes || []).length > 0 ? `
+<div class="card bg-red-50 animate-in">
+<h4 class="font-semibold text-sm text-red-800 mb-2">⚠️ Safety Notes</h4>
+${plan.safetyNotes.map(n => `<div class="text-sm text-red-700 mb-1">• ${n}</div>`).join('')}
+</div>` : ''}
+
+${(plan.progressIndicators || []).length > 0 ? `
+<div class="card bg-green-50 animate-in">
+<h4 class="font-semibold text-sm text-green-800 mb-2">👀 Watch For These Signs of Progress</h4>
+${plan.progressIndicators.map(p => `<div class="text-sm text-green-700 mb-1">✨ ${p}</div>`).join('')}
+</div>` : ''}
+
+<button class="btn-secondary w-full mt-2 mb-4" onclick="generateExercisePlan()">🔄 Regenerate Plan</button>
+`;
+}
+
+function toggleExerciseDone(planId, exerciseIdx, btn) {
+const key = 'exercise_adherence_' + planId;
+const adherence = JSON.parse(localStorage.getItem(key) || '{}');
+adherence[exerciseIdx] = !adherence[exerciseIdx];
+localStorage.setItem(key, JSON.stringify(adherence));
+
+if (adherence[exerciseIdx]) {
+btn.className = 'ml-2 w-8 h-8 rounded-full border-2 flex items-center justify-center flex-shrink-0 bg-green-500 border-green-500 text-white';
+btn.innerHTML = '✓';
+btn.closest('.exercise-card').classList.add('bg-green-50', 'border-green-200');
+showToast('✅ Great job! Exercise completed!');
+} else {
+btn.className = 'ml-2 w-8 h-8 rounded-full border-2 flex items-center justify-center flex-shrink-0 border-gray-300';
+btn.innerHTML = '';
+btn.closest('.exercise-card').classList.remove('bg-green-50', 'border-green-200');
+}
+}
+
+// Report
+function renderReport() {
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const assessments = getInfantAssessments();
+const reportBtn = document.getElementById('generate-report-btn');
+const empty = document.getElementById('report-empty');
+
+if (assessments.length === 0) {
+empty.classList.remove('hidden');
+reportBtn.classList.add('hidden');
+return;
+}
+
+empty.classList.add('hidden');
+reportBtn.classList.remove('hidden');
+
+const content = document.getElementById('report-content');
+const age = getInfantAge(infant);
+
+// Show a summary table
+content.innerHTML = `
+<div class="card">
+<h3 class="font-semibold mb-3">📊 Assessment Summary</h3>
+<table class="w-full text-sm">
+<thead>
+<tr class="border-b"><th class="text-left py-2">Domain</th>
+${assessments.slice(0, 5).map(a => `<th class="text-center py-2 text-xs">${luxon.DateTime.fromISO(a.date).toFormat('MM/dd')}</th>`).join('')}
+</tr></thead><tbody>
+${MOTOR_DOMAINS.map(d => `
+<tr class="border-b">
+<td class="py-2">${d.emoji} ${d.name}</td>
+${assessments.slice(0, 5).map(a => {
+const s = a.scores[d.id] || 0;
+const color = s >= 3 ? 'text-green-600' : s >= 2 ? 'text-yellow-600' : 'text-red-500';
+return `<td class="text-center font-bold ${color}">${s}/4</td>`;
+}).join('')}
+</tr>`).join('')}
+</tbody></table>
+</div>
+
+<div class="card">
+<h3 class="font-semibold mb-2">📈 Trend</h3>
+<div class="flex items-center gap-3">
+${assessments.length >= 2 ? (() => {
+const curr = getOverallScore(assessments[0]);
+const prev = getOverallScore(assessments[1]);
+const diff = curr - prev;
+const arrow = diff > 0 ? '📈' : diff < 0 ? '📉' : '➡️';
+return `<span class="text-2xl">${arrow}</span><span class="text-sm">${Math.abs(diff)}% ${diff > 0 ? 'improvement' : diff < 0 ? 'decline' : 'no change'} since last assessment</span>`;
+})() : '<span class="text-sm text-gray-500">Need 2+ assessments to show trends</span>'}
+</div>
+</div>
+`;
+}
+
+async function generateReport() {
+const infant = getCurrentInfant();
+if (!infant) return;
+
+const assessments = getInfantAssessments();
+if (assessments.length === 0) return;
+
+const btn = document.getElementById('generate-report-btn');
+btn.disabled = true;
+btn.innerHTML = '<span class="loading-spinner"></span> Generating Report...';
+
+const age = getInfantAge(infant);
+const allScores = assessments.slice(0, 10).map(a => ({
+date: luxon.DateTime.fromISO(a.date).toFormat('yyyy-MM-dd'),
+scores: a.scores,
+riskLevel: a.riskLevel,
+overall: getOverallScore(a)
+}));
+
+try {
+const prompt = `You are a pediatric physical therapist writing a clinical progress report. Generate a comprehensive, clinician-ready report.
+
+Patient: ${infant.name}
+Current Age: ${age.months} months ${age.weeks} weeks (corrected: ${age.correctedMonths} months)
+Gestational age at birth: ${infant.gestationalAge} weeks
+Risk factors: ${infant.riskFactors || 'None reported'}
+Number of assessments: ${assessments.length}
+Assessment history (most recent first): ${JSON.stringify(allScores)}
+
+Motor domains scored 0-4: head_control, reaching, rolling, leg_kicking, sitting, tummy_time
+
+Return JSON with exact keys and types:
+- "reportTitle": string
+- "patientSummary": string, 2-3 sentences about the patient
+- "assessmentSummary": string, 3-4 sentences summarizing assessment history and trends
+- "domainProgress": array of objects with "domain" (string), "trend" (string: "improving", "stable", "declining"), "summary" (string, 2 sentences)
+- "overallImpression": string, 3-4 sentences clinical impression
+- "riskAssessment": string, 2-3 sentences about current risk level and trajectory
+- "treatmentPlan": string, 3-5 sentences recommended treatment plan
+- "followUpRecommendation": string, when to reassess and what to monitor
+- "parentGuidance": string, 2-3 sentences for parent education`;
+
+const result = await callAI('genericAI', { prompt });
+
+const container = document.getElementById('report-result');
+container.classList.remove('hidden');
+
+container.innerHTML = `
+<div class="card border-2 border-blue-200 animate-in">
+<div class="text-center mb-4">
+<div class="text-3xl mb-2">📄</div>
+<h3 class="font-bold text-lg">${result.reportTitle || 'Motor Development Progress Report'}</h3>
+<p class="text-xs text-gray-500">Generated ${luxon.DateTime.now().toFormat('MMMM dd, yyyy')}</p>
+</div>
+
+<div class="space-y-4 text-sm">
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Patient Summary</h4>
+<p class="text-gray-700">${result.patientSummary}</p>
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Assessment Summary</h4>
+<p class="text-gray-700">${result.assessmentSummary}</p>
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Domain Progress</h4>
+${(result.domainProgress || []).map(dp => {
+const icon = dp.trend === 'improving' ? '📈' : dp.trend === 'declining' ? '📉' : '➡️';
+return `<div class="mb-2 pl-3 border-l-2 border-blue-200"><strong>${icon} ${dp.domain}:</strong> ${dp.summary}</div>`;
+}).join('')}
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Clinical Impression</h4>
+<p class="text-gray-700">${result.overallImpression}</p>
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Risk Assessment</h4>
+<p class="text-gray-700">${result.riskAssessment}</p>
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Treatment Plan</h4>
+<p class="text-gray-700">${result.treatmentPlan}</p>
+</div>
+
+<div>
+<h4 class="font-bold text-blue-800 mb-1">Follow-Up</h4>
+<p class="text-gray-700">${result.followUpRecommendation}</p>
+</div>
+
+<div class="bg-yellow-50 p-3 rounded-lg">
+<h4 class="font-bold text-yellow-800 mb-1">👪 Parent Guidance</h4>
+<p class="text-yellow-900">${result.parentGuidance}</p>
+</div>
+</div>
+
+<button class="btn-secondary w-full mt-4 text-sm" onclick="copyReport()">📋 Copy Report to Clipboard</button>
+</div>`;
+
+// Store report text for clipboard
+window._lastReport = `${result.reportTitle}\nGenerated: ${luxon.DateTime.now().toFormat('MMMM dd, yyyy')}\n\nPatient: ${result.patientSummary}\n\nAssessment: ${result.assessmentSummary}\n\nImpression: ${result.overallImpression}\n\nRisk: ${result.riskAssessment}\n\nTreatment: ${result.treatmentPlan}\n\nFollow-Up: ${result.followUpRecommendation}\n\nParent Guidance: ${result.parentGuidance}`;
+
+} catch(e) {
+showToast('❌ ' + e.message);
+} finally {
+btn.disabled = false;
+btn.innerHTML = '📄 Generate Full Report';
+}
+}
+
+function copyReport() {
+if (window._lastReport) {
+navigator.clipboard.writeText(window._lastReport).then(() => {
+showToast('📋 Report copied to clipboard!');
+}).catch(() => {
+showToast('Could not copy - try selecting text manually');
+});
+}
+}
+
+// Settings
+function renderProfileSettings() {
+const container = document.getElementById('infants-list-settings');
+container.innerHTML = state.infants.map(infant => {
+const age = getInfantAge(infant);
+const assessCount = state.assessments.filter(a => a.infantId === infant.id).length;
+return `
+<div class="card flex items-center justify-between">
+<div>
+<div class="font-semibold">${infant.name}</div>
+<div class="text-xs text-gray-500">${getAgeLabel(infant)} • ${assessCount} assessments</div>
+</div>
+<button onclick="deleteInfant('${infant.id}')" class="text-red-400 text-sm">🗑️</button>
+</div>`;
+}).join('');
+}
+
+function deleteInfant(id) {
+if (!confirm('Delete this infant and all their data?')) return;
+state.infants = state.infants.filter(i => i.id !== id);
+state.assessments = state.assessments.filter(a => a.infantId !== id);
+state.exercisePlans = state.exercisePlans.filter(p => p.infantId !== id);
+if (state.currentInfantId === id) {
+state.currentInfantId = state.infants.length > 0 ? state.infants[0].id : null;
+}
+saveState();
+closeModal('profile-modal');
+renderDashboard();
+showToast('Infant profile deleted');
+}
+
+function clearAllData() {
+if (!confirm('This will delete ALL data. Are you sure?')) return;
+localStorage.clear();
+state = { infants: [], currentInfantId: null, assessments: [], exercisePlans: [] };
+closeModal('profile-modal');
+switchScreen('dashboard');
+showToast('All data cleared');
+}
+
+// Init
+(function init() {
+loadState();
+renderDashboard();
+
+// Pre-fill date input with reasonable default
+const dobInput = document.getElementById('infant-dob');
+if (dobInput) {
+const threeMonthsAgo = luxon.DateTime.now().minus({ months: 3 }).toISODate();
+dobInput.value = threeMonthsAgo;
+}
+
+// Close modals on backdrop click
+document.querySelectorAll('.modal-overlay').forEach(modal => {
+modal.addEventListener('click', (e) => {
+if (e.target === modal) modal.classList.add('hidden');
+});
+});
+})();
+</script>
+</body>
+</html>
